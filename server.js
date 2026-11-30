@@ -33,9 +33,10 @@ app.get("/", (req, res) => {
     res.redirect("/src/index.html");
 });
 
-// route.php is the same endpoint for hosting on Apache + PHP (see route.php),
-// so the website can use one URL in both places.
-app.post(["/route", "/route.php"], (req, res) => {
+// The website finds routes in the browser (the C++ compiled to WebAssembly,
+// see src/route_engine.js), so it does not use this endpoint. It runs the
+// command-line campus_route program for the older pages and for testing.
+app.post("/route", (req, res) => {
     const body = req.body || {};
     const { start, destination } = body;
 

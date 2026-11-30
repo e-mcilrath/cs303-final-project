@@ -1564,6 +1564,43 @@
     const routeCache = new Map();
     let requestNumber = 0;
 
+    // Routes come from the project's C++ route code (route_json.cpp,
+    // Dijkstra in shortest_path.cpp, weights in calc_weight.cpp), compiled
+    // to WebAssembly by `make web` into route_engine.js / route_engine.wasm,
+    // so the site needs no server to find routes. The engine reads the same
+    // map.txt the page draws.
+    let engineReady = Promise.reject(new Error("The map is not loaded yet."));
+    engineReady.catch(() => {});
+
+    function startEngine(mapText) {
+        engineReady = (async () => {
+            if (typeof createRouteEngine !== "function") throw new Error("route_engine.js did not load.");
+
+            // Download the .wasm file here and hand it over, instead of
+            // letting the loader stream it: streaming needs the server to
+            // label the file application/wasm, and some hosts (volweb) do not.
+            const response = await fetch("route_engine.wasm");
+            if (!response.ok) throw new Error(`Could not load route_engine.wasm (HTTP ${response.status}).`);
+            const bytes = await response.arrayBuffer();
+
+            const engine = await new Promise((resolve, reject) => {
+                createRouteEngine({
+                    instantiateWasm(imports, done) {
+                        WebAssembly.instantiate(bytes, imports).then(result => done(result.instance), reject);
+                        return {};
+                    }
+                }).then(resolve, reject);
+            });
+
+            engine.FS.writeFile("/map.txt", mapText);
+            if (!engine.ccall("campus_load", "number", ["string"], ["/map.txt"])) {
+                throw new Error("The route engine could not read map.txt.");
+            }
+            return engine;
+        })();
+        engineReady.catch(error => console.error(error));
+    }
+
     async function fetchRoute(mode, traffic) {
         // Traffic never changes a walking route, so walking always asks
         // with no traffic and the answer is reused.
@@ -1571,26 +1608,19 @@
         const key = [state.start.name, state.dest.name, mode, level].join("|");
         if (routeCache.has(key)) return routeCache.get(key);
 
-        let response;
+        // The C++ route code answers with one JSON object: the route, or an
+        // error such as an unknown building.
+        let data;
         try {
-            response = await fetch("../route.php", {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ start: state.start.name, destination: state.dest.name, mode, traffic: level })
-            });
+            const engine = await engineReady;
+            data = JSON.parse(engine.ccall("campus_route", "string",
+                ["string", "string", "string", "string"],
+                [state.start.name, state.dest.name, mode, level]));
         } catch (error) {
-            throw new Error("Could not reach the route server.");
+            console.error(error);
+            throw new Error("The route finder could not run. Try reloading the page.");
         }
-
-        let data = null;
-        try {
-            data = await response.json();
-        } catch (error) {
-            // handled below
-        }
-        if (!response.ok || !data || data.error) {
-            throw new Error((data && data.error) || `The route server answered with an error (HTTP ${response.status}).`);
-        }
+        if (data.error) throw new Error(data.error);
 
         const route = prepareRoute(data);
         routeCache.set(key, route);
@@ -2066,6 +2096,7 @@
             return response.text();
         })
         .then(text => {
+            startEngine(text);
             parseMap(text);
             map.ready = true;
             $("map-status").hidden = true;
