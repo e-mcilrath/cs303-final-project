@@ -15,7 +15,7 @@ fetch("../data/map.txt")
         return response.text();
     })
     .then(text => {
-        const lines = text.split("\n");
+        const lines = text.split(/\r?\n/);
         const nodesById = {};
 
         // Draw each node and save its canvas coordinates by ID.
@@ -32,7 +32,7 @@ fetch("../data/map.txt")
             const x = (lon - west) / (east - west) * canvas.width;
             const y = (north - lat) / (north - south) * canvas.height;
 
-            nodesById[id] = { x: x, y: y };
+            nodesById[id] = { x, y };
 
             ctx.beginPath();
             ctx.arc(x, y, 1, 0, 2 * Math.PI);
@@ -61,7 +61,7 @@ fetch("../data/map.txt")
 
         ctx.stroke();
 
-        // Collect building coordinates and full names.
+        // Collect the buildings and draw their markers.
         const buildings = [];
 
         for (const line of lines) {
@@ -70,36 +70,36 @@ fetch("../data/map.txt")
             }
 
             const fields = line.split(" ");
+            const lat = Number(fields[1]);
+            const lon = Number(fields[2]);
+            const name = fields.slice(3).join(" ");
 
-            buildings.push({
-                lat: Number(fields[1]),
-                lon: Number(fields[2]),
-                name: fields.slice(3).join(" ")
-            });
-        }
+            const x = (lon - west) / (east - west) * canvas.width;
+            const y = (north - lat) / (north - south) * canvas.height;
 
-        // Draw each building dot and save its position for hover.
-        for (const building of buildings) {
-            // Comment out this line to hide the full list in the Console.
-            console.log(building.name);
-
-            building.x = (building.lon - west) / (east - west) * canvas.width;
-            building.y = (north - building.lat) / (north - south) * canvas.height;
+            buildings.push({ name, x, y });
 
             ctx.beginPath();
-            ctx.arc(building.x, building.y, 3, 0, 2 * Math.PI);
+            ctx.arc(x, y, 3, 0, 2 * Math.PI);
             ctx.fill();
         }
 
-        // Create a paragraph immediately below the canvas.
         const hoverName = document.createElement("p");
         hoverName.textContent = "Hover over a building marker.";
         canvas.after(hoverName);
 
-        canvas.addEventListener("pointermove", event => {
+        const routeStatus = document.createElement("p");
+        routeStatus.textContent = "Click a starting building.";
+        routeStatus.setAttribute("aria-live", "polite");
+        hoverName.after(routeStatus);
+
+        // Save the original map so we can replace a previous red route.
+        const baseMap = ctx.getImageData(0, 0, canvas.width, canvas.height);
+
+        // Hovering and clicking use the same building lookup.
+        function findBuildingAt(event) {
             const rect = canvas.getBoundingClientRect();
 
-            // Convert the pointer position to canvas coordinates.
             const mouseX = (event.clientX - rect.left - canvas.clientLeft)
                 * canvas.width / canvas.clientWidth;
             const mouseY = (event.clientY - rect.top - canvas.clientTop)
@@ -108,7 +108,8 @@ fetch("../data/map.txt")
             let closestBuilding = null;
             let closestDistance = 8;
 
-            for (const building of buildings) {
+            for (let i = 0; i < buildings.length; i++) {
+                const building = buildings[i];
                 const distance = Math.hypot(
                     mouseX - building.x,
                     mouseY - building.y
@@ -120,13 +121,87 @@ fetch("../data/map.txt")
                 }
             }
 
-            hoverName.textContent = closestBuilding
-                ? closestBuilding.name
+            return closestBuilding;
+        }
+
+        canvas.addEventListener("pointermove", event => {
+            const building = findBuildingAt(event);
+            hoverName.textContent = building
+                ? building.name
                 : "Hover over a building marker.";
         });
 
         canvas.addEventListener("pointerleave", () => {
             hoverName.textContent = "Hover over a building marker.";
+        });
+
+        let startBuilding = null;
+        let routePending = false;
+
+        canvas.addEventListener("click", async event => {
+            const building = findBuildingAt(event);
+
+            if (building === null || routePending) {
+                return;
+            }
+
+            // The first click saves the starting building.
+            if (startBuilding === null) {
+                startBuilding = building;
+                routeStatus.textContent = `Start: ${building.name}. Click a destination.`;
+                return;
+            }
+
+            // The second click gives us both names to send to C++.
+            const start = startBuilding.name;
+            const destination = building.name;
+            routePending = true;
+            routeStatus.textContent = "Finding your route…";
+
+            try {
+                const response = await fetch("/route", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ start, destination })
+                });
+
+                if (!response.ok) {
+                    throw new Error(`Route request failed (${response.status}).`);
+                }
+
+                const route = await response.json();
+
+                // Clear the previous highlight and draw this route in red.
+                ctx.putImageData(baseMap, 0, 0);
+                ctx.beginPath();
+
+                for (let i = 0; i < route.edges.length; i++) {
+                    const edge = route.edges[i];
+                    const from = nodesById[edge.from];
+                    const to = nodesById[edge.to];
+
+                    ctx.moveTo(from.x, from.y);
+                    ctx.lineTo(to.x, to.y);
+                }
+
+                ctx.save();
+                ctx.strokeStyle = "red";
+                ctx.lineWidth = 4;
+                ctx.lineCap = "round";
+                ctx.stroke();
+                ctx.restore();
+
+                routeStatus.textContent = route.edges.length > 0
+                    ? `${start} → ${destination}. Click to start another route.`
+                    : "No route edges returned. Click a starting building to try again.";
+
+                startBuilding = null;
+            } catch (error) {
+                console.error(error);
+                routeStatus.textContent = `${error.message} Click a destination to retry.`;
+            } finally {
+                routePending = false;
+            }
         });
     })
     .catch(error => {

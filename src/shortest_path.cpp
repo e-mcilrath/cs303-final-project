@@ -15,6 +15,7 @@ void data_structure::shortest_path(long long node_1, long long node_2)
     Node tmp;
     Edge edg;
     set <string> final_path;
+    path.clear();
 
     visited.resize(nodes.size(), 0);         // 0 = not visited 1 = visited
     parents.resize(nodes.size());        // store the parent of the visited node
@@ -70,7 +71,6 @@ void data_structure::shortest_path(long long node_1, long long node_2)
     }
 
     if(current != goal) {
-        cout << "No path found";
         return;
     }
 
