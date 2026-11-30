@@ -33,7 +33,9 @@ app.get("/", (req, res) => {
     res.redirect("/src/index.html");
 });
 
-app.post("/route", (req, res) => {
+// route.php is the same endpoint for hosting on Apache + PHP (see route.php),
+// so the website can use one URL in both places.
+app.post(["/route", "/route.php"], (req, res) => {
     const body = req.body || {};
     const { start, destination } = body;
 

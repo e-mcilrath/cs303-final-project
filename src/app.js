@@ -1573,13 +1573,13 @@
 
         let response;
         try {
-            response = await fetch("../route", {
+            response = await fetch("../route.php", {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({ start: state.start.name, destination: state.dest.name, mode, traffic: level })
             });
         } catch (error) {
-            throw new Error("Could not reach the route server. Is server.js running?");
+            throw new Error("Could not reach the route server.");
         }
 
         let data = null;
