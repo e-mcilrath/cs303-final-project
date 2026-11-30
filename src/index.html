@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="theme-color" content="#4f8f3a">
+    <title>Campus Routes - UTK route planner</title>
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+    <main class="app">
+        <section class="map-area" aria-label="Campus map">
+            <!-- The whole map is drawn on this canvas by app.js from data/map.txt. -->
+            <canvas id="map" tabindex="0" role="application"
+                aria-label="Campus map. Drag to pan, scroll or pinch to zoom, click a building for directions. Use the search fields to pick buildings with the keyboard."></canvas>
+
+            <div id="popup" class="popup" role="dialog" aria-labelledby="popup-name" hidden>
+                <button id="popup-close" class="popup-close" type="button" aria-label="Close">
+                    <span class="px-icon" data-icon="close" aria-hidden="true"></span>
+                </button>
+                <p id="popup-name" class="popup-name"></p>
+                <div class="popup-actions">
+                    <button id="popup-from" type="button" class="btn">
+                        <span class="dot dot-a" aria-hidden="true">A</span>Directions from here
+                    </button>
+                    <button id="popup-to" type="button" class="btn">
+                        <span class="dot dot-b" aria-hidden="true">B</span>Directions to here
+                    </button>
+                </div>
+            </div>
+
+            <div class="legend" id="legend" aria-label="Map legend">
+                <span class="legend-item"><i class="swatch swatch-road" id="legend-road-swatch"></i><span id="legend-road-text">Road</span></span>
+                <span class="legend-item"><i class="swatch swatch-path"></i>Walkway</span>
+                <span class="legend-item"><i class="swatch swatch-walk"></i>Walk route</span>
+                <span class="legend-item"><i class="swatch swatch-drive"></i>Drive route</span>
+            </div>
+
+            <div class="map-controls" role="group" aria-label="Map zoom">
+                <button id="zoom-in" type="button" aria-label="Zoom in" title="Zoom in">
+                    <span class="px-icon" data-icon="plus" aria-hidden="true"></span>
+                </button>
+                <button id="zoom-out" type="button" aria-label="Zoom out" title="Zoom out">
+                    <span class="px-icon" data-icon="minus" aria-hidden="true"></span>
+                </button>
+                <button id="zoom-fit" type="button" aria-label="Fit route or reset view" title="Fit route / reset view">
+                    <span class="px-icon" data-icon="fit" aria-hidden="true"></span>
+                </button>
+            </div>
+
+            <p class="attribution">Map data (c) <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors</p>
+
+            <div id="map-status" class="map-status" role="status">Loading the campus map...</div>
+        </section>
+
+        <div class="sidebar">
+            <section class="search-card" aria-label="Plan a route">
+                <header class="brand">
+                    <span class="brand-mark px-icon" data-icon="sign" aria-hidden="true"></span>
+                    <div>
+                        <h1>Campus Routes</h1>
+                        <p>UTK walking and driving directions</p>
+                    </div>
+                </header>
+
+                <form id="route-form" class="fields" autocomplete="off" novalidate>
+                    <div class="field-stack">
+                        <div class="combo" id="combo-start">
+                            <label for="start-input" class="dot dot-a" title="Start"><span class="visually-hidden">Start building</span><span aria-hidden="true">A</span></label>
+                            <input id="start-input" type="text" role="combobox" aria-autocomplete="list"
+                                aria-expanded="false" aria-controls="start-list" placeholder="Start building"
+                                spellcheck="false" autocapitalize="off" enterkeyhint="search">
+                            <button type="button" class="combo-clear" aria-label="Clear start" hidden>
+                                <span class="px-icon" data-icon="close" aria-hidden="true"></span>
+                            </button>
+                            <ul id="start-list" class="combo-list" role="listbox" aria-label="Start building suggestions" hidden></ul>
+                        </div>
+                        <div class="combo" id="combo-dest">
+                            <label for="dest-input" class="dot dot-b" title="Destination"><span class="visually-hidden">Destination building</span><span aria-hidden="true">B</span></label>
+                            <input id="dest-input" type="text" role="combobox" aria-autocomplete="list"
+                                aria-expanded="false" aria-controls="dest-list" placeholder="Destination"
+                                spellcheck="false" autocapitalize="off" enterkeyhint="search">
+                            <button type="button" class="combo-clear" aria-label="Clear destination" hidden>
+                                <span class="px-icon" data-icon="close" aria-hidden="true"></span>
+                            </button>
+                            <ul id="dest-list" class="combo-list" role="listbox" aria-label="Destination building suggestions" hidden></ul>
+                        </div>
+                    </div>
+                    <button id="swap" type="button" class="swap" aria-label="Swap start and destination" title="Swap start and destination">
+                        <span class="px-icon" data-icon="swap" aria-hidden="true"></span>
+                    </button>
+                </form>
+
+                <fieldset class="segmented" id="mode-control">
+                    <legend>Travel mode</legend>
+                    <div class="segmented-track">
+                        <label><input type="radio" name="mode" value="walk" checked>
+                            <span><span class="px-icon" data-icon="walk" aria-hidden="true"></span>Walk</span></label>
+                        <label><input type="radio" name="mode" value="drive">
+                            <span><span class="px-icon" data-icon="drive" aria-hidden="true"></span>Drive</span></label>
+                        <label><input type="radio" name="mode" value="both">
+                            <span><span class="px-icon" data-icon="both" aria-hidden="true"></span>Both</span></label>
+                    </div>
+                </fieldset>
+
+                <fieldset class="segmented" id="traffic-control">
+                    <legend>Traffic <span class="legend-hint" id="traffic-hint"></span></legend>
+                    <div class="segmented-track">
+                        <label><input type="radio" name="traffic" value="none" checked><span><i class="level level-none"></i>None</span></label>
+                        <label><input type="radio" name="traffic" value="light"><span><i class="level level-light"></i>Light</span></label>
+                        <label><input type="radio" name="traffic" value="moderate"><span><i class="level level-moderate"></i>Moderate</span></label>
+                        <label><input type="radio" name="traffic" value="heavy"><span><i class="level level-heavy"></i>Heavy</span></label>
+                    </div>
+                </fieldset>
+            </section>
+
+            <section class="results" id="results" aria-label="Route results">
+                <button id="sheet-toggle" class="sheet-toggle" type="button" aria-expanded="false" aria-controls="results-body">
+                    <span class="sheet-grip" aria-hidden="true"></span>
+                    <span id="sheet-label" class="sheet-label">Show steps</span>
+                </button>
+                <div id="results-body" class="results-body" aria-live="polite"></div>
+            </section>
+        </div>
+    </main>
+
+    <script src="app.js"></script>
+</body>
+</html>

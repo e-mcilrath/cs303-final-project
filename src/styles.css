@@ -1,0 +1,1211 @@
+/* Campus Routes - blocky pixel theme for src/index.html.
+   Everything is drawn with CSS: square corners, stepped pixel borders made
+   from hard box-shadows, beveled buttons and whole-pixel textures. */
+
+:root {
+    --ink: #2b2118;            /* outlines and text */
+    --paper: #f3e6c4;          /* panel surface */
+    --paper-hi: #fff7de;
+    --paper-lo: #c9b27c;
+    --well: #fffaea;           /* input background */
+    --muted: #5a4a37;
+    --stone: #c9ccd1;
+    --stone-hi: #f1f2f4;
+    --stone-lo: #84888f;
+    --grass: #357a2e;
+    --grass-hi: #58a84a;
+    --grass-lo: #1f4f1b;
+    --dirt: #8a5a3c;
+    --accent: #c2310a;
+    --walk: #ffd23f;
+    --walk-text: #6b4a00;
+    --drive: #3d7bff;
+    --drive-text: #1a44b0;
+    --danger: #a3200f;
+    --shadow: rgba(24, 18, 10, 0.42);
+    --font: ui-monospace, "SF Mono", "Cascadia Mono", "Segoe UI Mono", Menlo, Consolas, "Liberation Mono", monospace;
+    --panel-width: 392px;
+
+    /* Stepped pixel outline: four hard shadows leave the corners empty. */
+    --edge-4: 0 -4px 0 0 var(--ink), 0 4px 0 0 var(--ink), -4px 0 0 0 var(--ink), 4px 0 0 0 var(--ink);
+    --edge-2: 0 -2px 0 0 var(--ink), 0 2px 0 0 var(--ink), -2px 0 0 0 var(--ink), 2px 0 0 0 var(--ink);
+}
+
+* {
+    box-sizing: border-box;
+    border-radius: 0;
+}
+
+html,
+body {
+    height: 100%;
+    margin: 0;
+}
+
+body {
+    overflow: hidden;
+    background: #6fae52;
+    color: var(--ink);
+    font-family: var(--font);
+    font-size: 14px;
+    line-height: 1.45;
+}
+
+button,
+input {
+    font: inherit;
+    color: inherit;
+}
+
+button {
+    cursor: pointer;
+}
+
+/* Pixel icons are squares on a 12 x 12 grid, shown at 2x. */
+svg {
+    display: block;
+    width: 24px;
+    height: 24px;
+    fill: currentColor;
+    flex: none;
+}
+
+.px-icon {
+    display: block;
+    flex: none;
+}
+
+:focus-visible {
+    outline: 3px solid var(--accent);
+    outline-offset: 3px;
+}
+
+.visually-hidden {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+}
+
+[hidden] {
+    display: none !important;
+}
+
+/* ---------- Layout ---------- */
+
+.app {
+    position: fixed;
+    inset: 0;
+}
+
+.map-area {
+    position: absolute;
+    inset: 0;
+}
+
+#map {
+    display: block;
+    width: 100%;
+    height: 100%;
+    touch-action: none;
+    cursor: grab;
+    outline: none;
+}
+
+#map.is-dragging {
+    cursor: grabbing;
+}
+
+#map.is-pointing {
+    cursor: pointer;
+}
+
+#map:focus-visible {
+    box-shadow: inset 0 0 0 4px var(--accent);
+}
+
+.sidebar {
+    position: absolute;
+    top: 20px;
+    left: 20px;
+    width: var(--panel-width);
+    max-height: calc(100% - 44px);
+    display: flex;
+    flex-direction: column;
+    background:
+        repeating-conic-gradient(rgba(120, 90, 30, 0.05) 0 25%, transparent 0 50%) 0 0 / 8px 8px,
+        var(--paper);
+    box-shadow: var(--edge-4), 8px 8px 0 4px var(--shadow);
+}
+
+.search-card {
+    position: relative;
+    z-index: 2;
+    padding: 0 16px 16px;
+    flex: none;
+    box-shadow: inset 4px 0 0 0 var(--paper-hi), inset -4px 0 0 0 var(--paper-lo);
+}
+
+.results {
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    border-top: 4px solid var(--ink);
+    box-shadow: inset 4px 4px 0 0 var(--paper-hi), inset -4px -4px 0 0 var(--paper-lo);
+}
+
+.results-body {
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: 16px;
+    scrollbar-color: var(--dirt) transparent;
+}
+
+.sheet-toggle {
+    display: none;
+}
+
+/* ---------- Brand: a strip of grass over a strip of dirt ---------- */
+
+.brand {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin: 0 -16px 16px;
+    padding: 14px 16px 18px;
+    color: #fff;
+    background:
+        /* dirt along the bottom, with a stepped edge */
+        linear-gradient(var(--grass-lo), var(--grass-lo)) 0 calc(100% - 4px) / 100% 4px no-repeat,
+        repeating-linear-gradient(90deg, var(--dirt) 0 8px, transparent 8px 16px) 0 calc(100% - 4px) / 100% 4px no-repeat,
+        linear-gradient(var(--dirt), var(--dirt)) 0 100% / 100% 4px no-repeat,
+        /* grass texture */
+        repeating-conic-gradient(rgba(255, 255, 255, 0.06) 0 25%, transparent 0 50%) 0 0 / 8px 8px,
+        var(--grass);
+    box-shadow: inset 0 4px 0 0 var(--grass-hi), inset 4px 0 0 0 var(--grass-hi), inset -4px 0 0 0 var(--grass-lo);
+    border-bottom: 4px solid var(--ink);
+}
+
+.brand-mark {
+    width: 44px;
+    height: 44px;
+    display: grid;
+    place-items: center;
+    background: var(--paper);
+    color: var(--ink);
+    box-shadow: var(--edge-2), inset 2px 2px 0 0 var(--paper-hi), inset -2px -2px 0 0 var(--paper-lo), 4px 4px 0 2px rgba(0, 0, 0, 0.3);
+}
+
+.brand-mark svg {
+    width: 36px;
+    height: 36px;
+}
+
+.brand h1 {
+    margin: 0;
+    font-size: 20px;
+    font-weight: 800;
+    letter-spacing: 0.06em;
+    line-height: 1.15;
+    text-transform: uppercase;
+    text-shadow: 2px 2px 0 var(--grass-lo);
+}
+
+.brand p {
+    margin: 2px 0 0;
+    color: #f0f7d8;
+    font-size: 12px;
+    font-weight: 600;
+}
+
+/* ---------- Search fields ---------- */
+
+.fields {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.field-stack {
+    position: relative;
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+/* square stepping stones between the A and B markers */
+.field-stack::before {
+    content: "";
+    position: absolute;
+    z-index: 2;
+    left: 20px;
+    top: 36px;
+    width: 4px;
+    height: 18px;
+    background: repeating-linear-gradient(var(--ink) 0 4px, transparent 4px 8px) 0 3px / 4px 100% no-repeat;
+    pointer-events: none;
+}
+
+.combo {
+    position: relative;
+}
+
+.combo input {
+    width: 100%;
+    height: 44px;
+    padding: 0 40px 0 44px;
+    border: 0;
+    background: var(--well);
+    font-weight: 600;
+    text-overflow: ellipsis;
+    /* a well pressed into the panel */
+    box-shadow: var(--edge-2), inset 3px 3px 0 0 #d9c898;
+}
+
+.combo input::placeholder {
+    color: #6a5a44;
+    font-weight: 500;
+}
+
+.combo input:hover {
+    background: #fff;
+}
+
+.combo input:focus {
+    outline: none;
+    background: #fff;
+    box-shadow: 0 -2px 0 0 var(--accent), 0 2px 0 0 var(--accent), -2px 0 0 0 var(--accent), 2px 0 0 0 var(--accent),
+        0 -4px 0 2px var(--ink), 0 4px 0 2px var(--ink), -4px 0 0 2px var(--ink), 4px 0 0 2px var(--ink),
+        inset 3px 3px 0 0 #e7d9ae;
+}
+
+.dot {
+    display: inline-grid;
+    place-items: center;
+    width: 22px;
+    height: 22px;
+    color: #fff;
+    font-size: 12px;
+    font-weight: 800;
+    line-height: 1;
+    flex: none;
+    box-shadow: inset -2px -2px 0 0 rgba(0, 0, 0, 0.3), inset 2px 2px 0 0 rgba(255, 255, 255, 0.25);
+    outline: 2px solid var(--ink);
+    outline-offset: 0;
+}
+
+.dot-a {
+    background: #34363c;
+}
+
+.dot-b {
+    background: #d4380d;
+}
+
+.combo > .dot {
+    position: absolute;
+    left: 11px;
+    top: 11px;
+    z-index: 1;
+}
+
+.combo-clear {
+    position: absolute;
+    right: 6px;
+    top: 6px;
+    width: 32px;
+    height: 32px;
+    display: grid;
+    place-items: center;
+    border: 0;
+    background: none;
+    color: var(--muted);
+}
+
+.combo-clear:hover {
+    background: #eadcb4;
+    color: var(--ink);
+}
+
+.combo-clear svg {
+    width: 24px;
+    height: 24px;
+}
+
+.combo-list {
+    position: absolute;
+    z-index: 30;
+    top: calc(100% + 8px);
+    left: 0;
+    right: 0;
+    max-height: min(300px, 45vh);
+    margin: 0;
+    padding: 4px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    list-style: none;
+    background: var(--well);
+    box-shadow: var(--edge-4), 6px 6px 0 4px var(--shadow);
+    scrollbar-color: var(--dirt) transparent;
+}
+
+.combo-list li {
+    padding: 8px 10px;
+    cursor: pointer;
+    font-size: 13px;
+    font-weight: 600;
+}
+
+.combo-list li + li {
+    border-top: 2px solid #eadcb4;
+}
+
+.combo-list li.is-active {
+    background: var(--grass);
+    color: #fff;
+    border-top-color: var(--grass);
+    box-shadow: inset 2px 2px 0 0 var(--grass-hi), inset -2px -2px 0 0 var(--grass-lo);
+}
+
+.combo-list li small {
+    margin-left: 8px;
+    padding: 1px 5px;
+    background: var(--ink);
+    color: var(--paper-hi);
+    font-size: 11px;
+}
+
+.combo-list mark {
+    background: none;
+    color: var(--accent);
+    font-weight: 800;
+}
+
+.combo-list li.is-active mark {
+    color: #ffe27a;
+}
+
+.combo-list .combo-empty,
+.combo-list li[aria-disabled="true"] {
+    color: var(--muted);
+    cursor: default;
+}
+
+/* ---------- Stone buttons ---------- */
+
+.swap,
+.map-controls button,
+.btn,
+.alert button {
+    border: 0;
+    background: var(--stone);
+    color: var(--ink);
+    box-shadow: var(--edge-2), inset 3px 3px 0 0 var(--stone-hi), inset -3px -3px 0 0 var(--stone-lo);
+}
+
+.swap:hover,
+.map-controls button:hover,
+.btn:hover,
+.alert button:hover {
+    background: #dcdfe3;
+}
+
+.swap:active,
+.map-controls button:active,
+.btn:active,
+.alert button:active {
+    background: #b9bcc2;
+    box-shadow: var(--edge-2), inset 3px 3px 0 0 var(--stone-lo), inset -3px -3px 0 0 var(--stone-hi);
+}
+
+.swap {
+    width: 40px;
+    height: 40px;
+    display: grid;
+    place-items: center;
+    flex: none;
+}
+
+/* ---------- Segmented controls ---------- */
+
+.segmented {
+    margin: 16px 0 0;
+    padding: 0;
+    border: 0;
+    min-width: 0;
+}
+
+.segmented legend {
+    padding: 0;
+    margin-bottom: 8px;
+    color: var(--muted);
+    font-size: 12px;
+    font-weight: 800;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+}
+
+.legend-hint {
+    margin-left: 4px;
+    font-weight: 600;
+    letter-spacing: 0;
+    text-transform: none;
+}
+
+.segmented-track {
+    display: flex;
+    gap: 2px;
+    background: var(--ink);
+    box-shadow: var(--edge-2);
+}
+
+.segmented label {
+    flex: 1 1 0;
+    min-width: 0;
+    cursor: pointer;
+}
+
+.segmented input {
+    position: absolute;
+    opacity: 0;
+    pointer-events: none;
+}
+
+.segmented label > span {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    height: 40px;
+    background: var(--stone);
+    color: #2f3237;
+    font-size: 13px;
+    font-weight: 700;
+    white-space: nowrap;
+    box-shadow: inset 3px 3px 0 0 var(--stone-hi), inset -3px -3px 0 0 var(--stone-lo);
+}
+
+.segmented label:hover > span {
+    background: #dcdfe3;
+}
+
+/* the chosen button is pressed in and turns to grass */
+.segmented input:checked + span {
+    padding-top: 2px;
+    background: var(--grass);
+    color: #fff;
+    box-shadow: inset 3px 3px 0 0 var(--grass-lo), inset -3px -3px 0 0 var(--grass-hi);
+}
+
+.segmented input:focus-visible + span {
+    outline: 3px solid var(--accent);
+    outline-offset: 2px;
+    position: relative;
+    z-index: 1;
+}
+
+.level {
+    width: 10px;
+    height: 10px;
+    flex: none;
+    outline: 2px solid var(--ink);
+}
+
+.level-none {
+    background: #b4b8be;
+}
+
+.level-light {
+    background: #ecd85a;
+}
+
+.level-moderate {
+    background: #f0a03c;
+}
+
+.level-heavy {
+    background: #e2553f;
+}
+
+/* ---------- Results ---------- */
+
+.hint {
+    margin: 0;
+    color: var(--muted);
+    font-size: 13px;
+    font-weight: 500;
+}
+
+.hint strong {
+    color: var(--ink);
+    font-weight: 800;
+}
+
+.summary {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 14px;
+    padding: 6px;
+}
+
+.summary.is-pair {
+    grid-template-columns: 1fr 1fr;
+}
+
+.route-card {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-start;
+    width: 100%;
+    padding: 10px 12px 12px;
+    border: 0;
+    background: var(--well);
+    text-align: left;
+    box-shadow: var(--edge-2), inset 0 6px 0 0 var(--tone), inset 0 8px 0 0 var(--ink), 4px 4px 0 2px var(--shadow);
+}
+
+.route-card.is-walk {
+    --tone: var(--walk);
+    --tone-text: var(--walk-text);
+}
+
+.route-card.is-drive {
+    --tone: var(--drive);
+    --tone-text: var(--drive-text);
+}
+
+button.route-card:hover {
+    background: #fff;
+}
+
+/* the chosen card is pressed down onto its shadow */
+button.route-card[aria-pressed="true"] {
+    transform: translate(2px, 2px);
+    background: #fff;
+    box-shadow: 0 -2px 0 0 var(--ink), 0 2px 0 0 var(--ink), -2px 0 0 0 var(--ink), 2px 0 0 0 var(--ink),
+        inset 0 6px 0 0 var(--tone), inset 0 8px 0 0 var(--ink),
+        0 -4px 0 2px var(--tone), 0 4px 0 2px var(--tone), -4px 0 0 2px var(--tone), 4px 0 0 2px var(--tone),
+        0 -6px 0 2px var(--ink), 0 6px 0 2px var(--ink), -6px 0 0 2px var(--ink), 6px 0 0 2px var(--ink);
+}
+
+.route-card-head {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin-top: 8px;
+    color: var(--tone-text);
+    font-size: 13px;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+}
+
+.badge {
+    margin-left: auto;
+    padding: 2px 6px;
+    background: var(--ink);
+    color: #fff;
+    font-size: 10px;
+    font-weight: 800;
+    letter-spacing: 0.04em;
+}
+
+.route-time {
+    margin-top: 4px;
+    font-size: 30px;
+    font-weight: 800;
+    line-height: 1.1;
+}
+
+.route-time small {
+    margin-left: 6px;
+    color: var(--muted);
+    font-size: 14px;
+    font-weight: 700;
+}
+
+.route-meta {
+    margin-top: 4px;
+    color: var(--muted);
+    font-size: 12px;
+    font-weight: 500;
+}
+
+.route-delay {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: 6px 0 0 2px;
+    font-size: 12px;
+    font-weight: 700;
+    color: #6b3d00;
+}
+
+.route-delay.is-heavy {
+    color: var(--danger);
+}
+
+.compare {
+    margin: 14px 0 0;
+    color: var(--muted);
+    font-size: 12px;
+    font-weight: 500;
+}
+
+.compare strong {
+    color: var(--ink);
+    font-weight: 800;
+}
+
+.steps-title {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 8px;
+    margin: 18px 0 6px;
+    padding-bottom: 6px;
+    border-bottom: 4px solid var(--ink);
+    font-size: 12px;
+    font-weight: 800;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+}
+
+.steps {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.steps li + li {
+    border-top: 2px solid #dccb9c;
+}
+
+.step {
+    display: grid;
+    grid-template-columns: 32px 1fr auto;
+    align-items: center;
+    gap: 12px;
+    width: 100%;
+    padding: 9px 4px;
+    border: 0;
+    background: none;
+    text-align: left;
+}
+
+button.step:hover,
+button.step:focus-visible {
+    background: #fff7de;
+    box-shadow: inset 0 0 0 2px var(--ink);
+}
+
+button.step:focus-visible {
+    outline-offset: 1px;
+}
+
+/* a small colored block holding a pixel arrow */
+.step-icon {
+    display: grid;
+    place-items: center;
+    width: 32px;
+    height: 32px;
+    background: var(--tone, var(--stone));
+    color: var(--icon, var(--ink));
+    box-shadow: inset 0 0 0 2px var(--ink), inset 4px 4px 0 0 rgba(255, 255, 255, 0.35), inset -4px -4px 0 0 rgba(0, 0, 0, 0.22);
+}
+
+.step.is-walk {
+    --tone: var(--walk);
+    --icon: var(--ink);
+}
+
+.step.is-drive {
+    --tone: var(--drive);
+    --icon: #fff;
+}
+
+.step-icon.flip svg {
+    transform: scaleX(-1);
+}
+
+.step-text {
+    min-width: 0;
+    font-size: 13px;
+    font-weight: 500;
+    line-height: 1.4;
+}
+
+.step-text b {
+    font-weight: 800;
+}
+
+.step-dist {
+    color: var(--muted);
+    font-size: 12px;
+    font-weight: 700;
+    white-space: nowrap;
+}
+
+.step.is-end {
+    --tone: #d4380d;
+    --icon: #fff;
+}
+
+.step.is-origin {
+    --tone: #34363c;
+    --icon: #fff;
+}
+
+.alert {
+    display: flex;
+    gap: 12px;
+    padding: 12px;
+    background: #ffe3d6;
+    color: #5c1408;
+    font-size: 13px;
+    font-weight: 600;
+    box-shadow: var(--edge-2), inset 0 0 0 2px #e2553f;
+    margin: 2px;
+}
+
+.alert svg {
+    color: var(--danger);
+}
+
+.alert p {
+    margin: 0;
+}
+
+.alert button {
+    margin-top: 10px;
+    padding: 7px 12px;
+    font-size: 12px;
+    font-weight: 800;
+    text-transform: uppercase;
+}
+
+.loading {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    color: var(--muted);
+    font-size: 13px;
+    font-weight: 700;
+}
+
+/* a block that tumbles a quarter turn at a time */
+.spinner {
+    width: 16px;
+    height: 16px;
+    background: linear-gradient(var(--walk), var(--walk)) 0 0 / 8px 8px no-repeat, var(--grass);
+    outline: 2px solid var(--ink);
+    animation: spin 0.8s steps(4) infinite;
+    flex: none;
+}
+
+.skeleton {
+    height: 88px;
+    margin: 14px 2px 2px;
+    background: repeating-linear-gradient(90deg, #e6d6a8 0 16px, #eddfb6 16px 32px) 0 0 / 64px 100%;
+    box-shadow: var(--edge-2);
+    animation: slide 0.8s steps(4) infinite;
+}
+
+@keyframes spin {
+    to {
+        transform: rotate(360deg);
+    }
+}
+
+@keyframes slide {
+    to {
+        background-position: 64px 0;
+    }
+}
+
+/* ---------- Map overlays ---------- */
+
+.map-controls {
+    position: absolute;
+    right: 20px;
+    bottom: 52px;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    background: var(--ink);
+    box-shadow: var(--edge-2), 6px 6px 0 2px var(--shadow);
+}
+
+.map-controls button {
+    width: 44px;
+    height: 44px;
+    display: grid;
+    place-items: center;
+    box-shadow: inset 3px 3px 0 0 var(--stone-hi), inset -3px -3px 0 0 var(--stone-lo);
+}
+
+.map-controls button:active {
+    box-shadow: inset 3px 3px 0 0 var(--stone-lo), inset -3px -3px 0 0 var(--stone-hi);
+}
+
+.map-controls button:focus-visible {
+    outline-offset: -5px;
+}
+
+.attribution {
+    position: absolute;
+    right: 10px;
+    bottom: 10px;
+    margin: 0;
+    padding: 3px 8px;
+    background: var(--paper);
+    color: var(--ink);
+    font-size: 11px;
+    font-weight: 600;
+    box-shadow: var(--edge-2);
+}
+
+.attribution a {
+    color: inherit;
+}
+
+.legend {
+    position: absolute;
+    left: calc(var(--panel-width) + 44px);
+    bottom: 10px;
+    max-width: calc(100% - var(--panel-width) - 380px);
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 16px;
+    padding: 6px 10px;
+    background: var(--paper);
+    color: var(--ink);
+    font-size: 11px;
+    font-weight: 700;
+    box-shadow: var(--edge-2), 4px 4px 0 2px var(--shadow);
+}
+
+.legend-item {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    white-space: nowrap;
+}
+
+.swatch {
+    width: 24px;
+    height: 8px;
+    flex: none;
+}
+
+.swatch-road {
+    background: #b4b8be;
+    border: 2px solid #4d5157;
+}
+
+.swatch-path {
+    height: 4px;
+    background: #dcc48a;
+    outline: 1px solid #8f7a48;
+}
+
+/* square blocks, like the walking route on the map */
+.swatch-walk {
+    background: repeating-linear-gradient(90deg, var(--ink) 0 8px, transparent 8px 12px);
+    position: relative;
+}
+
+.swatch-walk::after {
+    content: "";
+    position: absolute;
+    inset: 2px 0;
+    background: repeating-linear-gradient(90deg, transparent 0 2px, var(--walk) 2px 6px, transparent 6px 12px);
+}
+
+.swatch-drive {
+    background: var(--drive);
+    border: 2px solid #10214f;
+}
+
+.map-status {
+    position: absolute;
+    left: calc(50% + var(--panel-width) / 2);
+    top: 50%;
+    transform: translate(-50%, -50%);
+    padding: 10px 16px;
+    background: var(--paper);
+    font-size: 13px;
+    font-weight: 700;
+    box-shadow: var(--edge-4), 6px 6px 0 4px var(--shadow);
+}
+
+.map-status.is-error {
+    color: var(--danger);
+}
+
+/* The popup is a sign board on a short post. */
+.popup {
+    position: absolute;
+    z-index: 5;
+    left: 0;
+    top: 0;
+    width: 264px;
+    padding: 12px;
+    background:
+        repeating-conic-gradient(rgba(120, 90, 30, 0.05) 0 25%, transparent 0 50%) 0 0 / 8px 8px,
+        var(--paper);
+    box-shadow: var(--edge-4), inset 4px 4px 0 0 var(--paper-hi), inset -4px -4px 0 0 var(--paper-lo), 6px 6px 0 4px var(--shadow);
+    animation: pop 0.12s steps(2);
+}
+
+.popup::after {
+    content: "";
+    position: absolute;
+    left: var(--arrow-x, 50%);
+    bottom: -16px;
+    width: 8px;
+    height: 12px;
+    margin-left: -4px;
+    background: #8a5a2b;
+    box-shadow: -2px 0 0 0 var(--ink), 2px 0 0 0 var(--ink);
+}
+
+.popup.is-below::after {
+    bottom: auto;
+    top: -16px;
+}
+
+@keyframes pop {
+    from {
+        opacity: 0;
+    }
+}
+
+.popup-name {
+    margin: 0 30px 12px 2px;
+    font-size: 13px;
+    font-weight: 800;
+    line-height: 1.35;
+}
+
+.popup-close {
+    position: absolute;
+    top: 6px;
+    right: 6px;
+    width: 28px;
+    height: 28px;
+    display: grid;
+    place-items: center;
+    border: 0;
+    background: none;
+    color: var(--muted);
+}
+
+.popup-close:hover {
+    background: #eadcb4;
+    color: var(--ink);
+}
+
+.popup-actions {
+    display: grid;
+    gap: 8px;
+    padding: 2px;
+}
+
+.btn {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+    padding: 8px 10px;
+    font-size: 12px;
+    font-weight: 700;
+    text-align: left;
+}
+
+.btn .dot {
+    width: 18px;
+    height: 18px;
+    font-size: 11px;
+}
+
+/* ---------- Narrow desktop ---------- */
+
+@media (max-width: 980px) {
+    .legend {
+        left: auto;
+        right: 76px;
+        bottom: 36px;
+        max-width: none;
+        flex-direction: column;
+        gap: 6px;
+        padding: 8px 10px;
+    }
+}
+
+/* ---------- Phone layout ---------- */
+
+@media (max-width: 720px) {
+    .sidebar {
+        display: contents;
+    }
+
+    .search-card {
+        position: absolute;
+        top: 12px;
+        left: 12px;
+        right: 12px;
+        padding: 10px;
+        background:
+            repeating-conic-gradient(rgba(120, 90, 30, 0.05) 0 25%, transparent 0 50%) 0 0 / 8px 8px,
+            var(--paper);
+        box-shadow: var(--edge-4), inset 4px 4px 0 0 var(--paper-hi), inset -4px -4px 0 0 var(--paper-lo), 6px 6px 0 4px var(--shadow);
+    }
+
+    .brand {
+        display: none;
+    }
+
+    .combo input {
+        height: 42px;
+        font-size: 16px; /* stops iOS from zooming the page on focus */
+    }
+
+    .combo > .dot {
+        top: 10px;
+    }
+
+    .field-stack::before {
+        top: 34px;
+    }
+
+    .segmented {
+        margin-top: 12px;
+    }
+
+    .segmented legend {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+    }
+
+    .segmented label > span {
+        height: 36px;
+        font-size: 12px;
+        gap: 4px;
+    }
+
+    #mode-control svg {
+        width: 24px;
+        height: 24px;
+    }
+
+    /* The "Traffic" heading is hidden on phones, so the colored level
+       squares stay to show what this row is about. */
+    #traffic-control label > span {
+        gap: 4px;
+        font-size: 12px;
+    }
+
+    .results {
+        position: absolute;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        max-height: 52%;
+        border-top: 4px solid var(--ink);
+        background:
+            repeating-conic-gradient(rgba(120, 90, 30, 0.05) 0 25%, transparent 0 50%) 0 0 / 8px 8px,
+            var(--paper);
+        box-shadow: inset 0 4px 0 0 var(--paper-hi), 0 -6px 0 0 var(--shadow);
+    }
+
+    .results-body {
+        padding: 4px 14px calc(14px + env(safe-area-inset-bottom));
+    }
+
+    .sheet-toggle {
+        display: grid;
+        justify-items: center;
+        gap: 6px;
+        width: 100%;
+        padding: 10px 0 8px;
+        border: 0;
+        background: none;
+        color: var(--muted);
+        font-size: 12px;
+        font-weight: 800;
+        text-transform: uppercase;
+        letter-spacing: 0.06em;
+        flex: none;
+    }
+
+    .sheet-grip {
+        width: 48px;
+        height: 4px;
+        background: repeating-linear-gradient(90deg, var(--ink) 0 8px, transparent 8px 12px);
+    }
+
+    .results.is-static .sheet-toggle {
+        visibility: hidden;
+        height: 14px;
+        padding: 0;
+        overflow: hidden;
+    }
+
+    .results:not(.is-open) .steps-wrap {
+        display: none;
+    }
+
+    .route-time {
+        font-size: 24px;
+    }
+
+    .route-card {
+        padding: 8px 10px 10px;
+    }
+
+    .legend {
+        display: none;
+    }
+
+    .map-controls {
+        right: 12px;
+        bottom: auto;
+        top: calc(var(--controls-top, 240px) + 6px);
+    }
+
+    .map-controls button {
+        width: 40px;
+        height: 40px;
+    }
+
+    .attribution {
+        right: auto;
+        left: 12px;
+        bottom: auto;
+        top: calc(var(--controls-top, 240px) + 6px);
+    }
+
+    .map-status {
+        left: 50%;
+    }
+
+    .popup {
+        width: 240px;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    * {
+        animation-duration: 0.01ms !important;
+        transition-duration: 0.01ms !important;
+    }
+}
