@@ -86,9 +86,14 @@
                             <ul id="dest-list" class="combo-list" role="listbox" aria-label="Destination building suggestions" hidden></ul>
                         </div>
                     </div>
-                    <button id="swap" type="button" class="swap" aria-label="Swap start and destination" title="Swap start and destination">
-                        <span class="px-icon" data-icon="swap" aria-hidden="true"></span>
-                    </button>
+                    <div class="field-actions">
+                        <button id="swap" type="button" class="tool-btn" aria-label="Swap start and destination" title="Swap start and destination">
+                            <span class="px-icon" data-icon="swap" aria-hidden="true"></span>
+                        </button>
+                        <button id="clear-route" type="button" class="tool-btn" aria-label="Clear route" title="Clear route" disabled>
+                            <span class="px-icon" data-icon="reset" aria-hidden="true"></span>
+                        </button>
+                    </div>
                 </form>
 
                 <fieldset class="segmented" id="mode-control">

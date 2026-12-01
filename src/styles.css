@@ -397,7 +397,7 @@ svg {
 
 /* ---------- Stone buttons ---------- */
 
-.swap,
+.tool-btn,
 .map-controls button,
 .btn,
 .alert button {
@@ -407,14 +407,14 @@ svg {
     box-shadow: var(--edge-2), inset 3px 3px 0 0 var(--stone-hi), inset -3px -3px 0 0 var(--stone-lo);
 }
 
-.swap:hover,
+.tool-btn:hover,
 .map-controls button:hover,
 .btn:hover,
 .alert button:hover {
     background: #dcdfe3;
 }
 
-.swap:active,
+.tool-btn:active,
 .map-controls button:active,
 .btn:active,
 .alert button:active {
@@ -422,12 +422,30 @@ svg {
     box-shadow: var(--edge-2), inset 3px 3px 0 0 var(--stone-lo), inset -3px -3px 0 0 var(--stone-hi);
 }
 
-.swap {
+/* Swap and clear sit beside the two fields, one level with each. */
+.field-actions {
+    align-self: stretch;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    padding: 2px 0;
+    flex: none;
+}
+
+.tool-btn {
     width: 40px;
     height: 40px;
     display: grid;
     place-items: center;
     flex: none;
+}
+
+.tool-btn:disabled {
+    background: var(--stone);
+    color: var(--muted);
+    box-shadow: var(--edge-2), inset 3px 3px 0 0 var(--stone-hi), inset -3px -3px 0 0 var(--stone-lo);
+    opacity: 0.55;
+    cursor: default;
 }
 
 /* ---------- Segmented controls ---------- */
@@ -463,8 +481,10 @@ svg {
     box-shadow: var(--edge-2);
 }
 
+/* Each button gets its label's width plus an equal share of the spare
+   room, so a long label ("Moderate") is not squeezed against its edges. */
 .segmented label {
-    flex: 1 1 0;
+    flex: 1 1 auto;
     min-width: 0;
     cursor: pointer;
 }
@@ -865,7 +885,7 @@ button.step:focus-visible {
     padding: 3px 8px;
     background: var(--paper);
     color: var(--ink);
-    font-size: 11px;
+    font-size: 12px;
     font-weight: 600;
     box-shadow: var(--edge-2);
 }
@@ -1082,6 +1102,10 @@ button.step:focus-visible {
 
     .field-stack::before {
         top: 34px;
+    }
+
+    .field-actions {
+        padding: 1px 0; /* the fields are 42px here, so keep each button level with one */
     }
 
     .segmented {

@@ -1,6 +1,6 @@
-// Campus Routes - draws the campus from data/map.txt on a canvas and asks
-// the server (POST /route, which runs the C++ campus_route program) for
-// walking and driving routes. No libraries, no build step.
+// Campus Routes - draws the campus from data/map.txt on a canvas and finds
+// walking and driving routes with the team's C++ route code, compiled to
+// WebAssembly (route_engine.js, built with `make web`). No libraries.
 
 (function () {
     "use strict";
@@ -97,6 +97,9 @@
         alert: pixelIcon([
             "############", "#..........#", "#....##....#", "#....##....#", "#....##....#", "#....##....#",
             "#....##....#", "#..........#", "#....##....#", "#....##....#", "#..........#", "############"]),
+        reset: pixelIcon([
+            "............", "....####....", ".#.##..##...", ".###....##..", ".###.....##.", ".####....##.",
+            ".........##.", ".##......##.", "..##....##..", "...######...", "....####....", "............"]),
         sign: pixelIcon([
             "............", ".....##.....", ".########...", ".#########..", ".########...", ".....##.....",
             "...########.", "..#########.", "...########.", ".....##.....", ".....##.....", "....####...."])
@@ -116,6 +119,12 @@
         landLight: "#7dba5e",
         landDark: "#63a148",
         path: "#dcc48a",
+        paving: "#d9d1b9",
+        pavingJoint: "#c9c0a5",
+        pavingEdge: "#a39778",
+        outside: "rgba(28, 40, 18, 0.32)",
+        fence: "#2b2118",
+        fenceLight: "#f0deae",
         ink: "#2b2118",
         walk: "#ffd23f",
         walkEdge: "#3a2a0c",
@@ -154,6 +163,9 @@
         buildings: [],      // {name, x, y, rank, short}
         layers: [],         // road classes, each with a Path2D
         walkPath: null,
+        plazaPath: null,    // every plaza, filled even-odd so holes stay open
+        campusPath: null,   // the campus outline
+        outsidePath: null,  // everything outside the campus outline
         roadLabels: [],     // named road polylines for labels
         bounds: null,       // of the whole graph
         campus: null        // bounds of the buildings
@@ -197,6 +209,13 @@
         const rawNodes = [];
         const rawEdges = [];
         const rawBuildings = [];
+        const rawPlazas = [];   // {plaza, ring: [[lat, lon], ...]}
+        const rawCampus = [];   // rings
+        const ring = fields => {
+            const points = [];
+            for (let i = 0; i + 1 < fields.length; i += 2) points.push([Number(fields[i]), Number(fields[i + 1])]);
+            return points;
+        };
         let minLat = Infinity, maxLat = -Infinity, minLon = Infinity, maxLon = -Infinity;
 
         for (const line of text.split(/\r?\n/)) {
@@ -217,6 +236,12 @@
             } else if (line.startsWith("BUILDING ")) {
                 const f = line.trimEnd().split(" ");
                 rawBuildings.push({ lat: Number(f[1]), lon: Number(f[2]), name: f.slice(3).join(" ") });
+            } else if (line.startsWith("PLAZA ")) {
+                // Only used for drawing: one ring (outline or hole) of a plaza.
+                const f = line.trimEnd().split(" ");
+                rawPlazas.push({ plaza: f[1], ring: ring(f.slice(2)) });
+            } else if (line.startsWith("CAMPUS ")) {
+                rawCampus.push(ring(line.trimEnd().split(" ").slice(1)));
             }
         }
 
@@ -270,11 +295,53 @@
             else if (edge.car && !known.car) seen.set(key, edge);
         }
 
+        // Plazas are paved areas. The graph crosses each one with a straight
+        // walkway between every pair of entrances, which is right for
+        // routing but draws as a tangle, so the map paints the plaza as one
+        // paved shape and leaves out the walkways inside it.
+        const plazas = new Map(); // plaza number -> rings of {x, y}
+        for (const raw of rawPlazas) {
+            if (!plazas.has(raw.plaza)) plazas.set(raw.plaza, []);
+            plazas.get(raw.plaza).push(raw.ring.map(([lat, lon]) => project(lat, lon)));
+        }
+        const ringPath = (path, points) => {
+            points.forEach((p, i) => (i ? path.lineTo(p.x, p.y) : path.moveTo(p.x, p.y)));
+            path.closePath();
+        };
+        map.plazaPath = new Path2D();
+        const plazaShapes = [];
+        for (const rings of plazas.values()) {
+            const box = { minX: Infinity, minY: Infinity, maxX: -Infinity, maxY: -Infinity };
+            for (const points of rings) {
+                ringPath(map.plazaPath, points);
+                points.forEach(p => grow(box, p));
+            }
+            plazaShapes.push({ rings, box });
+        }
+        const onPlaza = p => plazaShapes.some(shape => {
+            const { box } = shape;
+            const near = 1.5; // meters: walkways along a plaza's edge count too
+            if (p.x < box.minX - near || p.x > box.maxX + near || p.y < box.minY - near || p.y > box.maxY + near) return false;
+            return insideRings(shape.rings, p) || distanceToRings(shape.rings, p) < near;
+        });
+
+        // The campus outline, and the area outside it for shading.
+        map.campusPath = new Path2D();
+        map.outsidePath = new Path2D();
+        const far = 1e5; // meters, well past anything the view can show
+        map.outsidePath.rect(-far, -far, 2 * far, 2 * far);
+        for (const raw of rawCampus) {
+            const points = raw.map(([lat, lon]) => project(lat, lon));
+            ringPath(map.campusPath, points);
+            ringPath(map.outsidePath, points);
+        }
+
         map.walkPath = new Path2D();
         const named = new Map(); // road name -> list of [fromId, toId]
         for (const edge of seen.values()) {
             const a = map.nodes.get(edge.from), b = map.nodes.get(edge.to);
             if (!a || !b) continue;
+            if (!edge.car && onPlaza({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 })) continue;
             const path = edge.car ? classes[classOf(edge)].path : map.walkPath;
             path.moveTo(a.x, a.y);
             path.lineTo(b.x, b.y);
@@ -304,6 +371,32 @@
         map.campus = rawBuildings.length ? campus : bounds;
         rankBuildings();
         map.buildings.sort((a, b) => a.name.localeCompare(b.name));
+    }
+
+    // Even-odd test: is the point inside the rings (an outline and its holes)?
+    function insideRings(rings, p) {
+        let inside = false;
+        for (const points of rings) {
+            for (let i = 0, j = points.length - 1; i < points.length; j = i++) {
+                const a = points[i], b = points[j];
+                if ((a.y > p.y) !== (b.y > p.y) && p.x < (b.x - a.x) * (p.y - a.y) / (b.y - a.y) + a.x) inside = !inside;
+            }
+        }
+        return inside;
+    }
+
+    // Shortest distance from the point to any edge of the rings, in meters.
+    function distanceToRings(rings, p) {
+        let best = Infinity;
+        for (const points of rings) {
+            for (let i = 1; i < points.length; i++) {
+                const a = points[i - 1], b = points[i];
+                const dx = b.x - a.x, dy = b.y - a.y;
+                const t = clamp(((p.x - a.x) * dx + (p.y - a.y) * dy) / (dx * dx + dy * dy || 1), 0, 1);
+                best = Math.min(best, Math.hypot(a.x + dx * t - p.x, a.y + dy * t - p.y));
+            }
+        }
+        return best;
     }
 
     // Join the edges of each named road into long polylines so a street
@@ -596,6 +689,7 @@
     const rctx = lowRoute.getContext("2d");
     const GRASS_TILE = 64;
     let grass = null;
+    let paving = null;
 
     // A repeating grass tile with a few lighter and darker blocks.
     function makeGrass() {
@@ -622,6 +716,21 @@
             }
         }
         grass = lctx.createPattern(tile, "repeat");
+
+        // Paving stones for plazas: rows of 4 x 2 block slabs, every other
+        // row shifted by half a slab.
+        const stones = document.createElement("canvas");
+        stones.width = 8;
+        stones.height = 6;
+        const p = stones.getContext("2d");
+        p.fillStyle = COLORS.paving;
+        p.fillRect(0, 0, 8, 6);
+        p.fillStyle = COLORS.pavingJoint;
+        p.fillRect(0, 0, 8, 1);
+        p.fillRect(0, 3, 8, 1);
+        p.fillRect(0, 1, 1, 2);
+        p.fillRect(4, 4, 1, 2);
+        paving = lctx.createPattern(stones, "repeat");
     }
 
     function draw() {
@@ -652,6 +761,15 @@
             lctx.lineCap = "round";
             lctx.lineJoin = "round";
 
+            // Plazas. The stone pattern is laid on the block grid (not in
+            // meters) so the slabs stay crisp and move with the map.
+            paving.setTransform(new DOMMatrix([1 / s, 0, 0, 1 / s, 0, 0]));
+            lctx.fillStyle = paving;
+            lctx.fill(map.plazaPath, "evenodd");
+            lctx.strokeStyle = COLORS.pavingEdge;
+            lctx.lineWidth = 1 / s;
+            lctx.stroke(map.plazaPath);
+
             // Walkways: dirt paths
             lctx.strokeStyle = COLORS.path;
             lctx.lineWidth = clamp(1.7 * s, 1, 2.5) / s;
@@ -672,6 +790,21 @@
                 lctx.lineWidth = widths[i] / s;
                 lctx.stroke(layer.path);
             });
+
+            // The campus edge: the land outside is shaded, and the outline
+            // is drawn as a dark fence with light posts.
+            lctx.fillStyle = COLORS.outside;
+            lctx.fill(map.outsidePath, "evenodd");
+            lctx.lineCap = "butt";
+            lctx.strokeStyle = COLORS.fence;
+            lctx.lineWidth = 3 / s;
+            lctx.stroke(map.campusPath);
+            lctx.setLineDash([2 / s, 4 / s]);
+            lctx.strokeStyle = COLORS.fenceLight;
+            lctx.lineWidth = 1 / s;
+            lctx.stroke(map.campusPath);
+            lctx.setLineDash([]);
+            lctx.lineCap = "round";
 
             // Routes, on their own layer. The walking blocks go on top so
             // the solid driving line still shows between them where the
@@ -1504,6 +1637,21 @@
         updateRoute(true);
     });
 
+    // Clear both ends and go back to the whole campus.
+    $("clear-route").addEventListener("click", event => {
+        openPopup(null);
+        state.start = null;
+        state.dest = null;
+        combos.start.sync();
+        combos.dest.sync();
+        updateRoute(false);
+        fitView(true);
+        // The button is now disabled, so a keyboard user's focus moves to the
+        // start field. A mouse click (detail > 0) leaves the suggestion list
+        // closed instead of popping it open over the panel.
+        if (event.detail === 0) $("start-input").focus();
+    });
+
     function setEndpoint(which, building) {
         const other = which === "start" ? "dest" : "start";
         // Picking the building that is already at the other end swaps them.
@@ -2012,6 +2160,7 @@
     }
 
     function renderResults() {
+        $("clear-route").disabled = !state.start && !state.dest;
         const body = $("results-body");
         const results = $("results");
         body.replaceChildren();

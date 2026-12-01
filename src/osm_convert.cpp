@@ -1481,18 +1481,36 @@ static void check_graph(OutGraph &g)
 /* Step 9: write the file                                              */
 /* ------------------------------------------------------------------ */
 
+/* One ring as " lat lon lat lon ..." and a newline. */
+static void write_ring(ostream &out, const vector <long long> &ring, const OsmData &osm)
+{
+  char buf[64];
+  size_t i;
+
+  for (i = 0; i < ring.size(); i++) {
+    const OsmNode &n = node_at(osm, ring[i]);
+    snprintf(buf, sizeof(buf), " %.7f %.7f", n.lat, n.lon);
+    out << buf;
+  }
+  out << "\n";
+}
+
 /* NODE lines first (the loader needs nodes defined before edges), then
    EDGE lines, then BUILDING lines. lat/lon get %.7f (OSM's own
    precision), lengths and times %.2f. W edges have capacity 0 and
    free_flow 0; C/CW edges have both > 0. Comment lines start with "# "
-   because the loader skips a line when its first word is "#". */
+   because the loader skips a line when its first word is "#".
+   Last come PLAZA and CAMPUS lines, which only the website uses, to draw
+   the plazas as paved areas and the campus edge. The route loader skips
+   them (it ignores line types it doesn't know). */
 static void write_graph(ostream &out, const OutGraph &g, const OsmData &osm,
-                        const string &source)
+                        const vector <Plaza> &plazas,
+                        const vector < vector <long long> > &campus, const string &source)
 {
   char buf[256], date[32];
   time_t now;
   set <long long>::const_iterator nit;
-  size_t i;
+  size_t i, j;
   int n_car, n_walk;
 
   now = time(NULL);
@@ -1513,8 +1531,13 @@ static void write_graph(ostream &out, const OutGraph &g, const OsmData &osm,
   out << "#   NODE id lat lon\n";
   out << "#   EDGE from_id to_id length_m capacity_veh_per_hr free_flow_s mode [name]\n";
   out << "#   BUILDING lat lon name\n";
+  out << "#   PLAZA plaza_number lat lon lat lon ...   (one ring of a plaza)\n";
+  out << "#   CAMPUS lat lon lat lon ...               (the campus outline)\n";
   out << "# mode: C = cars only, W = walkers only, CW = both. W edges have capacity 0\n";
   out << "# and free_flow 0. Every EDGE line is one direction.\n";
+  out << "# PLAZA and CAMPUS lines are only for drawing the map. Rings with the same\n";
+  out << "# plaza_number are one plaza: its outline and any holes in it. Each ring is\n";
+  out << "# closed (the last point repeats the first).\n";
   out << "#\n";
   out << "# " << g.nodes.size() << " nodes, " << g.edges.size() << " edges (" << n_car
       << " car, " << n_walk << " walk), " << g.buildings.size() << " buildings\n";
@@ -1536,6 +1559,16 @@ static void write_graph(ostream &out, const OutGraph &g, const OsmData &osm,
     const OutBuilding &b = g.buildings[i];
     snprintf(buf, sizeof(buf), "BUILDING %.7f %.7f ", b.lat, b.lon);
     out << buf << b.name << "\n";
+  }
+  for (i = 0; i < plazas.size(); i++) {
+    for (j = 0; j < plazas[i].rings.size(); j++) {
+      out << "PLAZA " << i;
+      write_ring(out, plazas[i].rings[j], osm);
+    }
+  }
+  for (i = 0; i < campus.size(); i++) {
+    out << "CAMPUS";
+    write_ring(out, campus[i], osm);
   }
 }
 
@@ -1611,14 +1644,14 @@ int main(int argc, char **argv)
       fprintf(stderr, "couldn't write %s\n", argv[2]);
       return 1;
     }
-    write_graph(fout, g, osm, argv[1]);
+    write_graph(fout, g, osm, plazas, campus, argv[1]);
     fout.close();
     if (fout.fail()) {
       fprintf(stderr, "error writing %s\n", argv[2]);
       return 1;
     }
   } else {
-    write_graph(cout, g, osm, argv[1]);
+    write_graph(cout, g, osm, plazas, campus, argv[1]);
     cout.flush();
     if (cout.fail()) {
       fprintf(stderr, "error writing standard output\n");
